@@ -64,6 +64,15 @@ Trust comes from a deterministic check, not the model:
   re-citing raw URLs far from where data was fetched is redundant and re-tempts
   fabrication.
 
+## Status note
+
+Implemented on `develop` across four slices: the fetch-time provenance ledger
+and source/metric capture (`tradingagents/dataflows/provenance.py`); the two-tier
+citation format in the analyst prompts and the sentiment schema; the
+deterministic citation validator (`tradingagents/citations.py`) wired after each
+analyst; and the manifest provenance section plus two-level downstream
+attribution.
+
 ## Consequences
 
 - The data layer gains a new obligation: discrete-item formatters
