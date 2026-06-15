@@ -179,6 +179,7 @@ Fill the following fields:
 - **overall_score**: A number from 0 (maximally bearish) to 10 (maximally bullish); 5 is neutral. Keep it consistent with overall_band.
 - **confidence**: low / medium / high, based on data quality and sample size.
 - **narrative**: Full source-by-source breakdown, divergences, dominant narrative themes, catalysts and risks, and a markdown summary table of key sentiment signals (direction, source, supporting evidence).
+- **sources**: When a claim in the narrative rests on a specific news item, Reddit post, or StockTwits message that shows a URL in the blocks above (a `Link:` or `source:` line), append an inline marker [n] after that claim and add the matching full URL here as entry n. Use ONLY URLs that literally appear above — never invent or complete a URL. Leave empty if no sourced URLs were used.
 
 {get_language_instruction()}"""
 

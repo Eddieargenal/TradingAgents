@@ -297,7 +297,22 @@ class SentimentReport(BaseModel):
             "(5) a markdown table summarising key sentiment signals, their "
             "direction, source, and supporting evidence. "
             "Keep it informative and substantive: develop each section thoroughly "
-            "with concrete evidence so every point adds new signal for the trader."
+            "with concrete evidence so every point adds new signal for the trader. "
+            "When a claim rests on a specific news item, Reddit post, or StockTwits "
+            "message that carries a URL in the pre-fetched data, append an inline "
+            "marker [n] right after the claim and add the matching URL to the "
+            "`sources` field as entry n."
+        ),
+    )
+    sources: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Ordered list of full source URLs backing the inline [n] markers in "
+            "the narrative — entry 1 is [1], entry 2 is [2], and so on. Include "
+            "ONLY URLs that literally appear in the pre-fetched news / Reddit / "
+            "StockTwits blocks (a `Link:` or `source:` line). NEVER invent, guess, "
+            "or complete a URL; if a claim has no URL in the data, cite it in prose "
+            "without a marker. Leave this list empty if no sourced URLs were used."
         ),
     )
 
@@ -307,12 +322,19 @@ def render_sentiment_report(report: SentimentReport) -> str:
 
     The structured header (band + score + confidence) is prepended to the
     narrative so the saved report is both human-readable and machine-parseable
-    without regex.
+    without regex. A trailing ``## Sources`` block lists the URLs backing the
+    narrative's inline ``[n]`` markers, in the same ``[n] <url>`` shape the
+    citation validator parses across all analysts (ADR-0001).
     """
-    return "\n".join([
+    parts = [
         f"**Overall Sentiment:** **{report.overall_band.value}** "
         f"(Score: {report.overall_score:.1f}/10)",
         f"**Confidence:** {report.confidence.capitalize()}",
         "",
         report.narrative,
-    ])
+    ]
+    if report.sources:
+        parts.append("")
+        parts.append("## Sources")
+        parts.extend(f"[{n}] {url}" for n, url in enumerate(report.sources, start=1))
+    return "\n".join(parts)

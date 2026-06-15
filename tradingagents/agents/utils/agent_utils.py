@@ -65,6 +65,44 @@ def get_language_instruction() -> str:
     return f" Write your entire response in {lang}."
 
 
+# Uniform citation/provenance instruction appended to every analyst's system
+# prompt (ADR-0001). Two kinds of fact are cited two ways: a *sourced claim*
+# (news / social / prediction market) gets an inline [n] marker resolved in a
+# `## Sources` list to the exact full URL that appeared in tool output; a
+# *derived metric* (prices, indicators, FRED, fundamentals) has no per-number
+# webpage, so it is recorded in a `## Data provenance` block instead. The hard
+# rule — never invent a URL — is what makes the report honestly traceable: a
+# downstream validator strips any cited URL that was not actually fetched, so a
+# fabricated link only flags the claim as unverified.
+_CITATION_INSTRUCTION = (
+    "\n\n## Source traceability (required)\n"
+    "Make every factual claim traceable to what the tools returned, using two "
+    "mechanisms:\n"
+    "1. Sourced claims (a news item, social post, or prediction market) — append "
+    "an inline marker [n] immediately after the claim, then list each marker in a "
+    "`## Sources` section at the very end as `[n] <full URL>`. Use ONLY URLs that "
+    "literally appeared in tool output (e.g. a `Link:` or `source:` line). NEVER "
+    "invent, guess, complete, or modify a URL; if a claim has no URL in the tool "
+    "output, state it without a marker rather than fabricating one. Reuse the same "
+    "[n] for repeat references to the same source.\n"
+    "2. Derived metrics (prices, technical indicators, FRED macro series, "
+    "fundamentals) have no per-number webpage — do NOT give them a URL. Instead add "
+    "a `## Data provenance` section listing the vendor and query behind the numbers "
+    "you used (e.g. `yfinance: NVDA daily 2026-06-01..2026-06-12`, "
+    "`fred: UNRATE`). Omit the `## Sources` section entirely if you cited no URLs."
+)
+
+
+def get_citation_instruction() -> str:
+    """Return the uniform citation/provenance instruction for analyst prompts.
+
+    Shared across all four analysts so the report format the citation validator
+    parses (`## Sources` list of ``[n] <url>``; `## Data provenance` block) is
+    identical regardless of which analyst produced the report (ADR-0001).
+    """
+    return _CITATION_INSTRUCTION
+
+
 def _clean_identity_value(value: Any) -> str | None:
     """Return a trimmed string, or None for empty / placeholder-ish values."""
     if not isinstance(value, str):
