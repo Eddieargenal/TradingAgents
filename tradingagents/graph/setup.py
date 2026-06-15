@@ -21,9 +21,34 @@ from tradingagents.agents import (
     create_trader,
 )
 from tradingagents.agents.utils.agent_states import AgentState
+from tradingagents.citations import validate_report_citations
+from tradingagents.dataflows.provenance import active_ledger
 
 from .analyst_execution import build_analyst_execution_plan
 from .conditional_logic import ConditionalLogic
+
+
+def _with_citation_validation(node, report_key: str):
+    """Wrap an analyst node so its final report is citation-validated (ADR-0001).
+
+    The analyst node emits a non-empty report under ``report_key`` only on its
+    final turn (no tool calls). When it does, cross-check the report's cited URLs
+    against the active provenance ledger, substitute the repaired text, and record
+    the audit on the ledger for the run manifest. A no-op on tool-call turns and
+    when no ledger is bound (e.g. unit tests invoking a node directly).
+    """
+
+    def wrapped(state):
+        result = node(state)
+        report = result.get(report_key)
+        ledger = active_ledger()
+        if report and ledger is not None:
+            validated, audit = validate_report_citations(report, ledger, report_key)
+            result[report_key] = validated
+            ledger.add_audit(audit.to_dict())
+        return result
+
+    return wrapped
 
 
 class GraphSetup:
@@ -83,9 +108,13 @@ class GraphSetup:
         # Create workflow
         workflow = StateGraph(AgentState)
 
-        # Add analyst nodes to the graph
+        # Add analyst nodes to the graph. Each analyst is wrapped so its final
+        # report passes through the citation validator before reaching state.
         for spec in plan.specs:
-            workflow.add_node(spec.agent_node, analyst_factories[spec.key]())
+            analyst_node = _with_citation_validation(
+                analyst_factories[spec.key](), spec.report_key
+            )
+            workflow.add_node(spec.agent_node, analyst_node)
             workflow.add_node(spec.clear_node, create_msg_delete())
             workflow.add_node(spec.tool_node, self.tool_nodes[spec.key])
 
