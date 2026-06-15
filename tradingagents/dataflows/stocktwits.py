@@ -19,6 +19,8 @@ import json
 import logging
 from urllib.request import Request, urlopen
 
+from .provenance import record_source
+
 logger = logging.getLogger(__name__)
 
 _API = "https://api.stocktwits.com/api/2/streams/symbol/{ticker}.json"
@@ -69,7 +71,21 @@ def fetch_stocktwits_messages(ticker: str, limit: int = 30, timeout: float = 10.
         else:
             unlabeled += 1
             tag = "no-label"
-        lines.append(f"[{created} · @{user} · {tag}] {body}")
+
+        # Canonical permalink for the message, so a claim drawn from it can be
+        # cited and verified (ADR-0001). StockTwits message URLs are
+        # /{user}/message/{id}; fall back to the keyless /message/{id} form.
+        msg_id = m.get("id")
+        url = ""
+        if msg_id is not None:
+            url = (
+                f"https://stocktwits.com/{user}/message/{msg_id}"
+                if user and user != "?"
+                else f"https://stocktwits.com/message/{msg_id}"
+            )
+            record_source(url, "stocktwits", body[:80])
+        suffix = f" — {url}" if url else ""
+        lines.append(f"[{created} · @{user} · {tag}] {body}{suffix}")
 
     total = bullish + bearish + unlabeled
     bull_pct = round(100 * bullish / total) if total else 0

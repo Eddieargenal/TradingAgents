@@ -30,6 +30,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from .provenance import record_source
+
 logger = logging.getLogger(__name__)
 
 _API = "https://www.reddit.com/r/{sub}/search.json?{qs}"
@@ -45,6 +47,21 @@ _ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
 # discussion. wallstreetbets has the most volume but most noise; stocks /
 # investing trend more measured. Caller can override.
 DEFAULT_SUBREDDITS = ("wallstreetbets", "stocks", "investing")
+
+
+def _post_url(post: dict) -> str:
+    """Canonical permalink for a post from either the RSS or JSON path.
+
+    The Atom feed carries an absolute ``url``; the JSON search endpoint carries a
+    site-relative ``permalink`` (e.g. ``/r/stocks/comments/…``) we absolutize.
+    """
+    url = (post.get("url") or "").strip()
+    if url:
+        return url
+    permalink = (post.get("permalink") or "").strip()
+    if permalink:
+        return f"https://www.reddit.com{permalink}"
+    return ""
 
 
 def _search_qs(ticker: str, limit: int) -> str:
@@ -129,6 +146,7 @@ def _fetch_subreddit_rss(
         title_el = entry.find("atom:title", _ATOM_NS)
         published_el = entry.find("atom:published", _ATOM_NS)
         content_el = entry.find("atom:content", _ATOM_NS)
+        link_el = entry.find("atom:link", _ATOM_NS)
         posts.append({
             "title": (title_el.text if title_el is not None else "") or "",
             "score": None,
@@ -137,6 +155,7 @@ def _fetch_subreddit_rss(
                 published_el.text if published_el is not None else None
             ),
             "selftext": _strip_html(content_el.text if content_el is not None else ""),
+            "url": (link_el.get("href") if link_el is not None else "") or "",
             "source": "rss",
         })
     return posts
@@ -231,9 +250,15 @@ def fetch_reddit_posts(
             selftext = (p.get("selftext") or "").replace("\n", " ").strip()
             if len(selftext) > 240:
                 selftext = selftext[:240] + "…"
+            url = _post_url(p)
+            if url:
+                # Record the canonical permalink so a claim drawn from this post
+                # can be cited and verified (ADR-0001).
+                record_source(url, "reddit", title)
             lines.append(
                 f"  [{meta}] {title}"
                 + (f"\n    body excerpt: {selftext}" if selftext else "")
+                + (f"\n    source: {url}" if url else "")
             )
         blocks.append("\n".join(lines))
 

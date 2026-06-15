@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 import requests
 
 from .errors import VendorNotConfiguredError
+from .provenance import record_metric
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +157,10 @@ def get_macro_data(
     units = info.get("units_short") or info.get("units", "")
     frequency = info.get("frequency", "")
     seasonal = info.get("seasonal_adjustment_short", "")
+
+    # Structured provenance for the derived macro metric (ADR-0001): FRED is a
+    # derived metric, not a sourced claim — no per-number webpage exists.
+    record_metric("fred", series_id, f"{start_date}..{curr_date}")
 
     observations = _request(
         "series/observations",

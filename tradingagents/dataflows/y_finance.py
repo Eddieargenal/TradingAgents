@@ -5,6 +5,7 @@ import pandas as pd
 import yfinance as yf
 from dateutil.relativedelta import relativedelta
 
+from .provenance import record_metric
 from .stockstats_utils import (
     StockstatsUtils,
     _assert_ohlcv_not_stale,
@@ -66,6 +67,9 @@ def get_YFin_data_online(
     header = f"# Stock data for {label} from {start_date} to {end_date}\n"
     header += f"# Total records: {len(data)}\n"
     header += f"# Data retrieved on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+
+    # Structured provenance for the derived OHLCV metrics (ADR-0001).
+    record_metric("yfinance", canonical, f"{start_date}..{end_date}/daily")
 
     return header + csv_string
 

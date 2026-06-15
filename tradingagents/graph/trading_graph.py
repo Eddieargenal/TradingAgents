@@ -30,6 +30,7 @@ from tradingagents.agents.utils.agent_utils import (
 from tradingagents.agents.utils.memory import TradingMemoryLog
 from tradingagents.config_validation import enforce_preflight
 from tradingagents.dataflows.config import set_config
+from tradingagents.dataflows.provenance import ProvenanceLedger, ledger_scope
 from tradingagents.dataflows.utils import safe_ticker_component
 from tradingagents.default_config import DEFAULT_CONFIG
 from tradingagents.llm_clients import create_llm_client
@@ -80,6 +81,10 @@ class TradingAgentsGraph:
         if self.usage is None and self.config.get("track_usage", True):
             self.usage = UsageTrackingCallback(model_prices=self.config.get("model_prices"))
             self.callbacks.append(self.usage)
+
+        # Per-run fetch-time provenance ledger (ADR-0001); populated in
+        # _run_graph. None until the first run.
+        self.provenance: ProvenanceLedger | None = None
 
         # Update the interface's config
         set_config(self.config)
@@ -404,21 +409,27 @@ class TradingAgentsGraph:
             tid = thread_id(company_name, str(trade_date))
             args.setdefault("config", {}).setdefault("configurable", {})["thread_id"] = tid
 
-        if self.debug:
-            trace = []
-            for chunk in self.graph.stream(init_agent_state, **args):
-                if len(chunk["messages"]) == 0:
-                    pass
-                else:
-                    chunk["messages"][-1].pretty_print()
-                    trace.append(chunk)
-            # Streamed chunks are per-node deltas. Merge them so the returned
-            # state matches what graph.invoke() yields in the non-debug path.
-            final_state = {}
-            for chunk in trace:
-                final_state.update(chunk)
-        else:
-            final_state = self.graph.invoke(init_agent_state, **args)
+        # Fetch-time provenance ledger for this run (ADR-0001). Bound for the
+        # duration of the graph execution so every data formatter — both the
+        # tool-calling analysts and the sentiment pre-fetch path — records what
+        # it actually fetched. Held on self for the manifest writer downstream.
+        self.provenance = ProvenanceLedger()
+        with ledger_scope(self.provenance):
+            if self.debug:
+                trace = []
+                for chunk in self.graph.stream(init_agent_state, **args):
+                    if len(chunk["messages"]) == 0:
+                        pass
+                    else:
+                        chunk["messages"][-1].pretty_print()
+                        trace.append(chunk)
+                # Streamed chunks are per-node deltas. Merge them so the returned
+                # state matches what graph.invoke() yields in the non-debug path.
+                final_state = {}
+                for chunk in trace:
+                    final_state.update(chunk)
+            else:
+                final_state = self.graph.invoke(init_agent_state, **args)
 
         # Store current state for reflection.
         self.curr_state = final_state

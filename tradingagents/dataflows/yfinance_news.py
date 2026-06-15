@@ -7,6 +7,7 @@ import yfinance as yf
 from dateutil.relativedelta import relativedelta
 
 from .config import get_config
+from .provenance import record_source
 from .stockstats_utils import yf_retry
 
 
@@ -113,6 +114,7 @@ def get_news_yfinance(
                 news_str += f"{data['summary']}\n"
             if data["link"]:
                 news_str += f"Link: {data['link']}\n"
+                record_source(data["link"], "news", data["title"])
             news_str += "\n"
             filtered_count += 1
 
@@ -199,6 +201,7 @@ def get_global_news_yfinance(
                 news_str += f"{data['summary']}\n"
             if data["link"]:
                 news_str += f"Link: {data['link']}\n"
+                record_source(data["link"], "news", data["title"])
             news_str += "\n"
             kept += 1
 

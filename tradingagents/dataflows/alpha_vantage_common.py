@@ -7,6 +7,7 @@ import pandas as pd
 import requests
 
 from .errors import VendorNotConfiguredError, VendorRateLimitError
+from .provenance import record_metric
 
 API_BASE_URL = "https://www.alphavantage.co/query"
 
@@ -93,6 +94,7 @@ def _make_api_request(function_name: str, params: dict) -> dict | str:
     try:
         response_json = json.loads(response_text)
     except json.JSONDecodeError:
+        _record_av_provenance(function_name, params)
         return response_text
 
     # Alpha Vantage reports problems via "Information" / "Note". Classify so a
@@ -109,7 +111,26 @@ def _make_api_request(function_name: str, params: dict) -> dict | str:
             # a real, actionable failure rather than a mislabeled rate limit (#991).
             raise AlphaVantageNotConfiguredError(f"Alpha Vantage API key invalid or missing: {notice}")
 
+    _record_av_provenance(function_name, params)
     return response_text
+
+
+def _record_av_provenance(function_name: str, params: dict) -> None:
+    """Structured provenance for an Alpha Vantage derived metric (ADR-0001).
+
+    Instrument is the queried symbol when present (financials, prices,
+    indicators); detail carries the AV ``function`` plus the interval/period that
+    distinguishes one query of a symbol from another.
+    """
+    instrument = str(params.get("symbol") or "").upper()
+    if not instrument:
+        return
+    bits = [function_name]
+    for key in ("interval", "time_period", "series_type"):
+        val = params.get(key)
+        if val:
+            bits.append(f"{key}={val}")
+    record_metric("alpha_vantage", instrument, "/".join(bits))
 
 
 

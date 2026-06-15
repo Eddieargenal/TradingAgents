@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 
 import requests
 
+from .provenance import record_source
+
 logger = logging.getLogger(__name__)
 
 GAMMA_BASE = "https://gamma-api.polymarket.com"
@@ -161,9 +163,16 @@ def get_prediction_markets(topic: str, limit: int | None = None) -> str:
             if isinstance(wk, (int, float)) and wk
             else ""
         )
+        # Canonical market page, so the probability can be cited and verified
+        # (ADR-0001). Gamma gives a per-market ``slug``.
+        slug = (m.get("slug") or "").strip()
+        url = f"https://polymarket.com/market/{slug}" if slug else ""
+        if url:
+            record_source(url, "polymarket", str(m.get("question") or "")[:80])
+        url_str = f" — {url}" if url else ""
         lines.append(
             f"- **{m.get('question')}** — {label} {prob:.0%} "
-            f"(${volume:,.0f} volume, resolves {end_date}{wk_str})"
+            f"(${volume:,.0f} volume, resolves {end_date}{wk_str}){url_str}"
         )
 
     return header + "\n".join(lines) + "\n"
