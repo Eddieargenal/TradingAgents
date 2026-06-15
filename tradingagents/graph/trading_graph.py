@@ -546,6 +546,7 @@ class TradingAgentsGraph:
             self.selected_analysts,
             preflight=getattr(self, "preflight", None),
             usage=self.usage,
+            provenance=getattr(self, "provenance", None),
         )
         out_dir = self._run_output_dir(trade_date)
         out_dir.mkdir(parents=True, exist_ok=True)

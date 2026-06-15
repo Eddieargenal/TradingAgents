@@ -103,6 +103,24 @@ def get_citation_instruction() -> str:
     return _CITATION_INSTRUCTION
 
 
+# Two-level traceability (ADR-0001): only the analyst nodes touch external data,
+# so only they cite URLs. Downstream stages attribute a fact to the analyst
+# report it came from instead of re-citing — re-citing raw URLs far from the
+# fetch is redundant and re-tempts fabrication. The final chain stays traceable:
+# decision -> analyst report -> original source.
+_ATTRIBUTION_INSTRUCTION = (
+    " When you rely on a fact from an analyst report, attribute it to that report "
+    "(e.g. \"per the market analyst's report\") rather than restating or inventing "
+    "a source URL. The analyst reports are already citation-checked; do not add a "
+    "`## Sources` section or URLs of your own."
+)
+
+
+def get_attribution_instruction() -> str:
+    """Return the downstream attribution instruction (ADR-0001 two-level traceability)."""
+    return _ATTRIBUTION_INSTRUCTION
+
+
 def _clean_identity_value(value: Any) -> str | None:
     """Return a trimmed string, or None for empty / placeholder-ish values."""
     if not isinstance(value, str):

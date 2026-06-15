@@ -39,6 +39,7 @@ def build_manifest(
     preflight: Any | None = None,
     usage: Any | None = None,
     env: dict | None = None,
+    provenance: Any | None = None,
 ) -> dict:
     """Assemble the manifest dict (the graph serializes it to manifest.json)."""
     env = os.environ if env is None else env
@@ -69,5 +70,15 @@ def build_manifest(
 
     if usage is not None:
         manifest["usage"] = usage.summary() if hasattr(usage, "summary") else dict(usage)
+
+    # Citation/provenance section (ADR-0001): the run's fetched sources and
+    # derived-metric queries plus the per-report citation audits, so a reader can
+    # trace any cited URL back to a real fetch and see what was flagged.
+    if provenance is not None:
+        manifest["provenance"] = (
+            provenance.to_manifest()
+            if hasattr(provenance, "to_manifest")
+            else dict(provenance)
+        )
 
     return manifest
